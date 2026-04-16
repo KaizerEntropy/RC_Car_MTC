@@ -1,0 +1,36 @@
+# List of codeowners for this repository
+# These people will be automatically requested for code reviews
+
+# Default owners for everything
+* @yourusername
+
+# Perception module
+src/perception/ @yourusername
+
+# Model architecture  
+src/models/ @yourusername
+
+# Control and safety
+src/control/ @yourusername
+
+# Hardware integration
+src/hardware/ @yourusername
+
+# Training code
+src/training/ @yourusername
+
+# Configuration
+configs/ @yourusername
+
+# Arduino firmware
+arduino/ @yourusername
+
+# Documentation
+docs/ @yourusername
+*.md @yourusername
+
+# Tests
+tests/ @yourusername
+
+# GitHub workflows
+.github/workflows/ @yourusername

@@ -1,0 +1,98 @@
+# Main runtime defaults for the RC-car software.
+# Safe values should live here.
+
+img_size: 112
+lr: 0.0003
+batch_size: 8
+memory_maxlen: 500
+train_every_n: 8
+bc_epochs: 20
+bc_lr: 0.001
+reward_baseline_alpha: 0.05
+rl_lr: 0.0001
+rl_gamma: 0.97
+rl_gae_lambda: 0.95
+rl_update_epochs: 3
+rl_clip_eps: 0.2
+rl_value_coef: 0.5
+rl_entropy_coef: 0.01
+rl_bc_coef: 0.1
+rl_max_grad_norm: 1.0
+rl_advantage_clip: 5.0
+rl_reward_scale: 1.0
+rl_steer_std_init: 0.15
+rl_speed_std_init: 0.1
+rl_min_std: 0.02
+rl_valid_min_fraction: 0.5
+
+collect_start_speed: 0.2
+collect_steer_step: 0.1
+collect_speed_step: 0.05
+collect_autocenter_decay: 0.85
+
+max_speed: 0.55
+lane_conf_stop_thresh: 0.15
+yellow_speed_factor: 0.5
+red_stop_frames: 30
+
+lane_min_slope: 0.35
+lane_max_slope: 3.5
+lane_horizon_frac: 0.35
+nominal_lane_width_px: 140
+lane_canny_lo: 50
+lane_canny_hi: 150
+lane_dilate_kernel: 3
+lane_hough_threshold: 40
+lane_min_line_length: 30
+lane_max_line_gap: 20
+lane_min_segment_length: 25
+lane_left_region_max_frac: 0.65
+lane_right_region_min_frac: 0.35
+lane_width_min_frac: 0.25
+lane_width_max_frac: 0.95
+lane_support_target: 12.0
+lane_single_side_support_target: 10.0
+lane_single_side_confidence_scale: 0.55
+lane_bad_width_confidence_scale: 0.4
+
+enable_traffic_signals: false
+enable_stop_sign_detection: false
+traffic_signal_vote_window: 5
+signal_open_kernel: 5
+signal_circularity_min: 0.4
+stop_open_kernel: 7
+stop_min_area: 200
+stop_poly_epsilon: 0.04
+stop_min_vertices: 6
+stop_max_vertices: 10
+enable_collision_heuristic: true
+
+enable_online_rl: false
+runtime_profile: safe
+hardware_mode: strict
+dry_run: false
+camera_preview_in_calibration: false
+obstacle_prob_stop_thresh: 0.7
+
+collision_flow_size: 64
+collision_speed_gate: 0.1
+collision_flow_scale: 0.5
+collision_flow_levels: 3
+collision_flow_winsize: 15
+collision_flow_iters: 3
+collision_flow_poly_n: 5
+collision_flow_poly_sigma: 1.2
+collision_flow_flags: 0
+collision_flow_mean_thresh: 0.4
+
+calibration_steer_step: 0.1
+calibration_speed_step: 0.05
+calibration_trim_step: 0.02
+calibration_limit_step: 0.05
+calibration_speed_scale_step: 0.05
+
+serial_port: /dev/ttyACM0
+serial_baud: 115200
+serial_timeout: 0.05
+
+device: cpu

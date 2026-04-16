@@ -1,0 +1,6 @@
+# Camera settings applied when a live camera source is opened.
+
+camera_source: 0
+frame_width: 320
+frame_height: 240
+fps: 30
