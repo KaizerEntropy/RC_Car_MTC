@@ -15,6 +15,7 @@ just to load a few small configuration files.
 """
 
 import os
+from datetime import datetime
 
 try:
     # Torch is optional at import time so commands like `--help` still work
@@ -70,6 +71,9 @@ DEFAULT_CFG = {
     "rl_speed_std_init": 0.1,
     "rl_min_std": 0.02,
     "rl_valid_min_fraction": 0.5,
+    "rl_freeze_backbone": True,
+    "rl_reward_window": 20,
+    "rl_reward_floor": -4.0,
 
     # Manual data collection
     "collect_start_speed": 0.2,
@@ -146,6 +150,8 @@ DEFAULT_CFG = {
     "dry_run": False,
     "camera_preview_in_calibration": False,
     "obstacle_prob_stop_thresh": 0.7,
+    "capture_failure_frames": False,
+    "failure_frame_dir": "logs/diagnostics/failure_frames",
 
     # Collision heuristic
     "collision_flow_size": 64,
@@ -300,6 +306,11 @@ def save_vehicle_config():
     """
     os.makedirs(CONFIG_DIR, exist_ok=True)
     path = os.path.join(CONFIG_DIR, "vehicle_calibration.yaml")
+    if os.path.exists(path):
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        backup_path = os.path.join(CONFIG_DIR, f"vehicle_calibration.backup_{stamp}.yaml")
+        with open(path, "r", encoding="utf-8") as src, open(backup_path, "w", encoding="utf-8") as dst:
+            dst.write(src.read())
 
     if yaml is not None:
         with open(path, "w", encoding="utf-8") as fh:
@@ -312,3 +323,31 @@ def save_vehicle_config():
         for key, value in VEHICLE_CFG.items():
             fh.write(f"{key}: {value}\n")
     return path
+
+
+def validate_config_values():
+    """Fail early when an impossible or unsafe config value is detected."""
+    checks = [
+        (CFG["img_size"] > 0, "img_size must be positive"),
+        (CFG["batch_size"] > 0, "batch_size must be positive"),
+        (0.0 < CFG["max_speed"] <= 1.0, "max_speed must be in (0, 1]"),
+        (0.0 <= CFG["lane_conf_stop_thresh"] <= 1.0, "lane_conf_stop_thresh must be in [0, 1]"),
+        (0.0 < CFG["yellow_speed_factor"] <= 1.0, "yellow_speed_factor must be in (0, 1]"),
+        (CFG["train_every_n"] > 0, "train_every_n must be positive"),
+        (CFG["traffic_signal_vote_window"] >= 1, "traffic_signal_vote_window must be at least 1"),
+        (CFG["serial_baud"] > 0, "serial_baud must be positive"),
+        (CFG["serial_timeout"] >= 0.0, "serial_timeout must be non-negative"),
+        (CFG["runtime_profile"] in {"safe", "experimental"}, "runtime_profile must be safe or experimental"),
+        (CFG["hardware_mode"] in {"strict", "sim_ok"}, "hardware_mode must be strict or sim_ok"),
+        (0.0 < CFG["rl_min_std"], "rl_min_std must be positive"),
+        (CFG["rl_reward_window"] > 0, "rl_reward_window must be positive"),
+        (VEHICLE_CFG["steering_limit"] > 0.0, "steering_limit must be positive"),
+        (VEHICLE_CFG["speed_limit_scale"] > 0.0, "speed_limit_scale must be positive"),
+        (CAMERA_CFG["frame_width"] > 0, "frame_width must be positive"),
+        (CAMERA_CFG["frame_height"] > 0, "frame_height must be positive"),
+        (CAMERA_CFG["fps"] > 0, "fps must be positive"),
+    ]
+
+    for ok, message in checks:
+        if not ok:
+            raise ValueError(message)

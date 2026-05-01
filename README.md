@@ -19,8 +19,9 @@ There is also one optional experimental feature:
 
 The RL path is kept as a novelty feature in this project, but it is still not
 the recommended default driving path. It now uses a safer PPO-style fine-tuning
-approach with a value estimate, action distributions, and conservative update
-controls.
+approach with a value estimate, action distributions, conservative update
+controls, optional backbone freezing, and rollback if the recent reward window
+degrades too far during live learning.
 
 Traffic-light and stop-sign logic are also optional and can be turned on only for tracks that actually need them.
 
@@ -161,8 +162,13 @@ YAML, including:
 - traffic-signal morphology thresholds
 - collision-heuristic thresholds
 - behavioural-cloning training settings
+- PPO-style online RL settings
 - manual data-collection step sizes
 - calibration adjustment step sizes
+- optional failure-frame capture settings
+
+At startup, the code now validates the YAML-backed config so obviously invalid
+values fail early instead of failing later during a run.
 
 ## Runtime Profiles
 
@@ -180,6 +186,8 @@ Intended for research and testing.
 
 - can enable online RL
 - may use more aggressive experimentation
+- can freeze the visual backbone so RL mostly adapts the smaller decision heads
+- can roll back to the pre-RL checkpoint when recent rewards fall below a configured floor
 - should be tested carefully before real driving
 
 ## Hardware Modes
@@ -273,6 +281,7 @@ python3 driver_agent.py --mode run --source 0 --dry_run
 - `checkpoints/driver_bc.pth`: offline BC checkpoint
 - `checkpoints/driver_latest.pth`: last saved model after a run
 - `logs/runs/runtime.log`: runtime logs
+- `logs/diagnostics/failure_frames/`: optional saved diagnostic images when enabled
 
 ## Arduino Side
 
@@ -293,5 +302,7 @@ It:
 - Online RL is intentionally treated as experimental.
 - Traffic-light support is optional because many RC tracks do not need it.
 - Calibration mode can save updated vehicle settings back into `configs/vehicle_calibration.yaml`.
+- Calibration saves now create timestamped backup files before overwriting the main YAML.
 - Dry run is useful for software validation without physically moving the car.
+- Run mode now prints a shutdown summary with average reward, lane confidence, and key event counts.
 - The code is modular now, so the README and docs should be read from the `src/` architecture, not from the old single-file design.

@@ -1,0 +1,9 @@
+steering_trim: 0.1234
+steering_limit: 1.0
+speed_limit_scale: 1.0
+steering_center_us: 1500
+steering_left_us: 1000
+steering_right_us: 2000
+throttle_stop_us: 1500
+throttle_min_us: 1520
+throttle_max_us: 1700

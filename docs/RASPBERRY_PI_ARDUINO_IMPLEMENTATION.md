@@ -52,6 +52,8 @@ Controls:
 - camera preview preference during calibration
 - lane / signal / collision tuning values
 - behavioural-cloning tuning values
+- PPO-style online RL tuning values
+- failure-frame capture settings
 
 ### `configs/pi_camera.yaml`
 
@@ -184,6 +186,8 @@ Best for research and testing.
 - online RL allowed
 - can be used to try live adaptation
 - now uses a safer PPO-style fine-tuning path instead of the earlier rough reward-only update
+- can freeze the low-level visual backbone during RL for safer fine-tuning
+- can automatically roll back when the recent reward window falls below a configured floor
 - should be treated carefully because it is less predictable
 
 ## Traffic-Light Logic
@@ -234,6 +238,16 @@ The project now writes to:
 - `checkpoints/driver_bc.pth`
 - `checkpoints/driver_latest.pth`
 - `logs/runs/runtime.log`
+- optional failure images in `logs/diagnostics/failure_frames/`
+
+At the end of a run, the software also prints a compact summary with:
+
+- total frames
+- average reward
+- average lane confidence
+- safety-intervention count
+- collision count
+- red / stop event count
 
 ## Best-Practice Recommendation
 

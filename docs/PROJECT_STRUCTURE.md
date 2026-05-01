@@ -107,10 +107,13 @@ Contains the top-level application flow:
 - connect Arduino
 - choose safe vs experimental runtime behavior
 - support dry-run behavior
+- validate config on startup
 - run autonomous loop
 - collect data
 - train offline
 - calibrate steering and speed settings
+- capture optional failure frames
+- print run summaries
 
 ### `src/perception/`
 
@@ -156,6 +159,7 @@ Learning-related code:
 Shared helper code:
 
 - `logging.py`: runtime log writing
+- `runtime_options.py`: merges CLI flags with YAML-backed runtime settings
 - `signals.py`: OS signal handling for clean shutdown
 
 ### `scripts/`

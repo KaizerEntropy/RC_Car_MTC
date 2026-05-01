@@ -24,6 +24,9 @@ rl_steer_std_init: 0.15
 rl_speed_std_init: 0.1
 rl_min_std: 0.02
 rl_valid_min_fraction: 0.5
+rl_freeze_backbone: true
+rl_reward_window: 20
+rl_reward_floor: -4.0
 
 collect_start_speed: 0.2
 collect_steer_step: 0.1
@@ -73,6 +76,8 @@ hardware_mode: strict
 dry_run: false
 camera_preview_in_calibration: false
 obstacle_prob_stop_thresh: 0.7
+capture_failure_frames: false
+failure_frame_dir: logs/diagnostics/failure_frames
 
 collision_flow_size: 64
 collision_speed_gate: 0.1

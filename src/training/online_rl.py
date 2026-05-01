@@ -19,10 +19,24 @@ _reward_baseline = 0.0
 _rl_backup_state = None
 
 
+def set_rl_trainable_layers(model, enabled: bool):
+    """Freeze or unfreeze the low-level visual backbone for optional RL.
+
+    Freezing the backbone keeps online RL focused on adapting the light-weight
+    decision heads instead of rewriting the whole visual representation.
+    """
+    freeze_backbone = bool(CFG["rl_freeze_backbone"])
+    modules = [model.stem, model.body] if freeze_backbone else []
+    for module in modules:
+        for param in module.parameters():
+            param.requires_grad = not enabled
+
+
 def begin_rl_session(model):
     """Take a safety snapshot before online RL starts touching the model."""
     global _rl_backup_state
     _rl_backup_state = copy.deepcopy(model.state_dict())
+    set_rl_trainable_layers(model, enabled=True)
 
 
 def restore_rl_backup(model):
@@ -30,6 +44,7 @@ def restore_rl_backup(model):
     global _rl_backup_state
     if _rl_backup_state is not None:
         model.load_state_dict(_rl_backup_state)
+    set_rl_trainable_layers(model, enabled=False)
 
 
 def _build_action_distributions(model, steer_mean, speed_mean):

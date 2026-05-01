@@ -9,6 +9,7 @@ import os
 import sys
 import time
 from collections import Counter, deque
+from statistics import mean
 
 try:
     # OpenCV is optional at import time for the same reason as torch: tests and
@@ -25,7 +26,15 @@ try:
 except ModuleNotFoundError:
     torch = None
 
-from src.config import CFG, DATA_DIR, LATEST_MODEL, VEHICLE_CFG, save_vehicle_config
+from src.config import (
+    CFG,
+    DATA_DIR,
+    LATEST_MODEL,
+    LOG_DIR,
+    VEHICLE_CFG,
+    save_vehicle_config,
+    validate_config_values,
+)
 from src.constants import TrafficSignal
 from src.control.controller import apply_controls
 from src.control.reward import compute_reward
@@ -38,7 +47,13 @@ from src.perception.lane_detection import estimate_lane
 from src.perception.preprocess import preprocess
 from src.perception.traffic_signal import detect_traffic_signal
 from src.training.behavioural_cloning import collect_bc_data, train_bc
-from src.training.online_rl import begin_rl_session, maybe_train, sample_actions
+from src.training.online_rl import (
+    begin_rl_session,
+    maybe_train,
+    restore_rl_backup,
+    sample_actions,
+    set_rl_trainable_layers,
+)
 from src.training.replay_buffer import memory
 from src.utils.logging import log_run_message
 from src.utils.runtime_options import resolve_runtime_profile
@@ -65,6 +80,43 @@ def _build_signal_state(enable_traffic_signals: bool):
     if not enable_traffic_signals:
         signal_window = 1
     return deque([TrafficSignal.UNKNOWN] * signal_window, maxlen=signal_window)
+
+
+def _failure_frame_dir():
+    """Build the output folder used for optional diagnostic frame capture."""
+    return os.path.join(os.path.dirname(LOG_DIR), str(CFG["failure_frame_dir"]))
+
+
+def _capture_failure_frame(frame, frame_idx: int, reason: str):
+    """Save a diagnostic image only when frame capture is enabled in config."""
+    if not CFG["capture_failure_frames"] or cv2 is None:
+        return
+
+    out_dir = _failure_frame_dir()
+    os.makedirs(out_dir, exist_ok=True)
+    safe_reason = reason.replace(" ", "_").lower()
+    path = os.path.join(out_dir, f"{frame_idx:06d}_{safe_reason}.jpg")
+    cv2.imwrite(path, frame)
+
+
+def _print_run_summary(summary: dict):
+    """Print and log a compact end-of-run summary for easier debugging."""
+    lines = [
+        "=" * 60,
+        "  DriverAgent - Run Summary",
+        f"  Frames            : {summary['frames']}",
+        f"  Avg reward        : {summary['avg_reward']:+.3f}",
+        f"  Avg lane conf     : {summary['avg_lane_conf']:.3f}",
+        f"  Safety stops      : {summary['safety_interventions']}",
+        f"  Collision events  : {summary['collision_events']}",
+        f"  Red/stop events   : {summary['red_stop_events']}",
+        f"  Traffic signals   : {'ON' if summary['traffic_signals'] else 'OFF'}",
+        f"  Online RL         : {'ON' if summary['online_rl'] else 'OFF'}",
+        "=" * 60,
+    ]
+    for line in lines:
+        print(line)
+        log_run_message(line)
 
 
 def run(cap, model, optimizer, motor, arduino, runtime_options):
@@ -105,9 +157,18 @@ def run(cap, model, optimizer, motor, arduino, runtime_options):
     if enable_online_rl:
         # Save a rollback point before any live learning begins.
         begin_rl_session(model)
+    else:
+        set_rl_trainable_layers(model, enabled=False)
     prev_steering = 0.0
     frame_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     signal_history = _build_signal_state(enable_traffic_signals)
+    reward_window = deque(maxlen=int(CFG["rl_reward_window"]))
+    reward_history = []
+    lane_conf_history = []
+    safety_interventions = 0
+    collision_events = 0
+    red_stop_events = 0
+    rl_rolled_back = False
 
     while not _safe_stop_triggered:
         t0 = time.time()
@@ -148,6 +209,9 @@ def run(cap, model, optimizer, motor, arduino, runtime_options):
             collision = detect_collision_heuristic(frame, ctrl_speed=speed)
         if obs_prob > float(CFG["obstacle_prob_stop_thresh"]):
             collision = True
+        if collision:
+            collision_events += 1
+            _capture_failure_frame(frame, _frame_count, "collision")
 
         # Traffic-light logic can be disabled entirely for simpler RC tracks.
         signal = TrafficSignal.UNKNOWN
@@ -155,6 +219,9 @@ def run(cap, model, optimizer, motor, arduino, runtime_options):
             raw_signal = detect_traffic_signal(frame)
             signal_history.append(raw_signal)
             signal = Counter(signal_history).most_common(1)[0][0]
+            if signal in (TrafficSignal.RED, TrafficSignal.STOP):
+                red_stop_events += 1
+                _capture_failure_frame(frame, _frame_count, f"signal_{signal.name.lower()}")
 
         # Safety rules turn the raw model output into a safer final command.
         ctrl_steer, ctrl_speed = safe_control(steering, speed, lane_conf, collision, signal)
@@ -162,6 +229,10 @@ def run(cap, model, optimizer, motor, arduino, runtime_options):
             abs(ctrl_steer - steering) > 1e-6
             or abs(ctrl_speed - speed) > 1e-6
         )
+        if safety_intervened:
+            safety_interventions += 1
+        if lane_conf < float(CFG["lane_conf_stop_thresh"]):
+            _capture_failure_frame(frame, _frame_count, "low_lane_conf")
 
         # Send the final command to the Arduino bridge.
         # In dry-run mode the motor wrapper simply swallows the command.
@@ -197,6 +268,9 @@ def run(cap, model, optimizer, motor, arduino, runtime_options):
 
         prev_steering = ctrl_steer
         _frame_count += 1
+        reward_history.append(reward)
+        lane_conf_history.append(lane_conf)
+        reward_window.append(reward)
 
         # Only the experimental profile should update the model live.
         loss_val = None
@@ -204,6 +278,18 @@ def run(cap, model, optimizer, motor, arduino, runtime_options):
             model.train()
             loss_val = maybe_train(model, optimizer)
             model.eval()
+            if (
+                len(reward_window) == reward_window.maxlen
+                and mean(reward_window) < float(CFG["rl_reward_floor"])
+                and not rl_rolled_back
+            ):
+                restore_rl_backup(model)
+                rl_rolled_back = True
+                enable_online_rl = False
+                runtime_options["enable_online_rl"] = False
+                log_run_message(
+                    "[RL] Reward floor breached. Restored pre-RL checkpoint and disabled live RL."
+                )
 
         # Draw a simple dashboard on top of the live camera feed.
         elapsed_ms = (time.time() - t0) * 1000
@@ -265,6 +351,19 @@ def run(cap, model, optimizer, motor, arduino, runtime_options):
     torch.save(model.state_dict(), LATEST_MODEL)
     print(f"[INFO] Model saved to {LATEST_MODEL}")
     log_run_message(f"[INFO] Model saved to {LATEST_MODEL}")
+    set_rl_trainable_layers(model, enabled=False)
+
+    summary = {
+        "frames": _frame_count,
+        "avg_reward": mean(reward_history) if reward_history else 0.0,
+        "avg_lane_conf": mean(lane_conf_history) if lane_conf_history else 0.0,
+        "safety_interventions": safety_interventions,
+        "collision_events": collision_events,
+        "red_stop_events": red_stop_events,
+        "traffic_signals": enable_traffic_signals,
+        "online_rl": runtime_options["enable_online_rl"],
+    }
+    _print_run_summary(summary)
 
 
 def calibrate(motor, arduino, allow_camera_preview: bool = False, source: str = "0"):
@@ -381,6 +480,7 @@ def calibrate(motor, arduino, allow_camera_preview: bool = False, source: str = 
 
 def start(args, model, optimizer):
     """Start whichever top-level mode the user asked for."""
+    validate_config_values()
     os.makedirs(os.path.join(DATA_DIR, "samples"), exist_ok=True)
 
     # Offline BC training does not need a live camera or Arduino connection.

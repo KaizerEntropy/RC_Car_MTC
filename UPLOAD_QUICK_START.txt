@@ -1,0 +1,80 @@
+# 🚀 FAST TRACK: Upload to GitHub in 60 Seconds
+
+## Step 1: Create GitHub Repo (2 min)
+
+1. Go to https://github.com/new
+2. Name: `MTC_Club_Recruitment_Project`
+3. Description: `Modular autonomous RC-car software for Raspberry Pi & Arduino`
+4. Click **Create repository**
+5. Copy the HTTPS URL (looks like: `https://github.com/yourusername/MTC_Club_Recruitment_Project.git`)
+
+## Step 2: Upload Code (1 min)
+
+Open terminal and run:
+
+```bash
+cd /home/diptarko-bhattacharjee/Desktop/Diptarko/Codes/Projects/Python/MTC_Club_Recruitment_Project
+
+git init
+git add .
+git commit -m "Initial commit: modular autonomous RC-car software"
+git remote add origin https://github.com/yourusername/MTC_Club_Recruitment_Project.git
+git branch -M main
+git push -u origin main
+```
+
+**Replace `yourusername` with YOUR GitHub username!**
+
+## Step 3: Verify (1 min)
+
+Visit: `https://github.com/yourusername/MTC_Club_Recruitment_Project`
+
+You should see:
+- ✅ All files uploaded
+- ✅ README.md displaying
+- ✅ Green checkmark on CI/CD (tests passing)
+
+## Done! 🎉
+
+Your project is now public on GitHub!
+
+---
+
+## If You Have Issues
+
+**"Command not found: git"**
+- Install git: https://git-scm.com/download
+
+**"GitHub CLI not installed"**
+- That's fine, use the standard `git` commands above
+
+**"Permission denied"**
+- Check GitHub credentials
+- Run: `git config --global user.email "your@email.com"`
+
+**"fatal: destination path already exists"**
+- You already have a .git folder
+- Just run: `git add . && git commit -m "msg" && git push origin main`
+
+---
+
+## What Gets Uploaded
+
+✅ **Included** (will be on GitHub):
+- All source code (.py files)
+- All configuration files
+- Documentation (*.md files)
+- Arduino firmware (.ino)
+- Tests
+
+❌ **Excluded** (protected by .gitignore):
+- __pycache__ directories
+- *.pth (model files) 
+- logs/runs/* (runtime logs)
+- data/raw/* (raw datasets)
+- *.pyc files
+- Virtual environment (.venv)
+
+---
+
+**Questions?** See [GITHUB_UPLOAD.md](GITHUB_UPLOAD.md) for detailed instructions.
