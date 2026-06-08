@@ -41,7 +41,7 @@ jobs:
         python -m pytest --cov=src --cov-report=xml tests/
     
     - name: Upload coverage to Codecov
-      uses: codecov/codecov-action@v3
+      uses: codecov/codecov-action@v7
       with:
         file: ./coverage.xml
         flags: unittests
